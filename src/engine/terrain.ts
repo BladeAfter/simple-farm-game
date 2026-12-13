@@ -18,6 +18,7 @@ export const edge = (x: number, z: number) =>
   )
 const smooth = (v: number) => Math.min(1, Math.max(0, v))
 export function ground(x: number, z: number) {
+  if (x >= -12.3 && x <= -7.7 && z >= -26.1 && z <= -20.9) return 0
   const h =
     smooth((Math.max(Math.abs(x), Math.abs(z)) - 11.9) / 5) *
     smooth(Math.max(Math.abs(x + 2) - 10.5, -z - 24, z + 11) / 3)

@@ -10,7 +10,7 @@ test('recupera fazendas antigas sem repetir as rações iniciais', () => {
   f.stock[0] = 8
   migrate(f)
   migrate(f)
-  assert.equal(f.stock.length, 41)
+  assert.equal(f.stock.length, 44)
   assert.equal(f.stock[0], 8)
   assert.deepEqual(f.stock.slice(31, 34), [1, 1, 1])
 })

@@ -1,4 +1,5 @@
 import type { Farm } from './farm'
+import { initialAnimals } from './livestock'
 export const goods = [
   'Ração bovina',
   'Ração suína',
@@ -10,8 +11,11 @@ export const goods = [
   'Queijo de cabra',
   'Manteiga',
   'Iogurte de morango',
+  'Ração de galinha',
+  'Ração de ovelha',
+  'Lã',
 ]
-export const prices = [8, 10, 9, 15, 42, 22, 49, 65, 44, 79]
+export const prices = [8, 10, 9, 15, 42, 22, 49, 65, 44, 79, 6, 9, 35]
 export const places = [
   'Curral',
   'Chiqueiro',
@@ -68,12 +72,47 @@ export const recipes: Recipe[] = [
     qty: 2,
     time: 60,
   },
+  { place: 3, inputs: [[0, 2]], qty: 2, time: 12 },
+  { place: 3, inputs: [[0, 1], [2, 1]], qty: 2, time: 14 },
 ]
 export function migrate(f: Farm) {
   f.silo ??= 1
   if (!f.ranch) {
     f.ranch = places.map(() => null)
     f.stock.push(1, 1, 1, ...Array(7).fill(0))
+  }
+  while (f.stock.length < 44) f.stock.push(0)
+  if (!f.animals) {
+    f.animals = initialAnimals()
+    for (const [pen, species] of ['cow', 'pig', 'goat'].entries()) {
+      const job = f.ranch[pen]
+      const animal = f.animals.find((a) => a.species === species)
+      if (job && animal) {
+        animal.startedAt = Math.max(1, job.at - recipes[job.id].time * 1000)
+        animal.readyAt = job.at
+        animal.quantity = recipes[job.id].qty
+        f.ranch[pen] = null
+      }
+    }
+    if (f.eggs) {
+      const chicken = f.animals.find((a) => a.species === 'chicken')
+      if (chicken) {
+        chicken.startedAt = Math.max(1, f.eggs - 30000)
+        chicken.readyAt = f.eggs
+        chicken.quantity = 3
+      }
+      f.eggs = 0
+    }
+  }
+  if (!f.queues) {
+    f.queues = { '3': [], '4': [] }
+    for (const p of [3, 4]) {
+      const job = f.ranch[p]
+      if (job) {
+        f.queues[String(p)].push({ key: -p, recipe: job.id, startedAt: job.at - recipes[job.id].time * 1000, readyAt: job.at })
+        f.ranch[p] = null
+      }
+    }
   }
   return f
 }

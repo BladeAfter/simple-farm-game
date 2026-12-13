@@ -29,7 +29,10 @@ import {
 import { crops, duration, names, value } from '../systems/crops'
 import { order, level } from '../systems/economy'
 import { controls } from '../engine/game'
-import { Ranch } from './Ranch'
+import { Industry } from './Industry'
+import { AnimalContext } from './AnimalContext'
+import { Account } from './Account'
+import { Button } from './Button'
 import { Fence, House } from 'lucide-react'
 import { profiles, quality, selectQuality } from '../engine/quality'
 import { capacity, stored, costs, sizes } from '../systems/silo'
@@ -40,13 +43,13 @@ function Graphics() {
       <strong>Qualidade gráfica</strong>
       <nav className="pens">
         {profiles.map((p, i) => (
-          <button
+          <Button
             key={i}
             aria-pressed={i === q}
             onClick={() => selectQuality(i)}
           >
             {p.name}
-          </button>
+          </Button>
         ))}
       </nav>
       <p>
@@ -56,7 +59,7 @@ function Graphics() {
   )
 }
 const titles = {
-  ranch: 'Rancho',
+  industry: 'Produção',
   home: 'Vale do Sol',
   barn: 'Celeiro',
   silo: 'Silo',
@@ -66,7 +69,7 @@ const titles = {
   expand: 'Ampliar a lavoura',
   orders: 'Encomendas',
   settings: 'Ajustes',
-  friends: 'Cooperativa',
+  friends: 'Minha conta',
 }
 const money = (n: number) => n.toLocaleString('pt-BR')
 function Coin({ n }: { n: number }) {
@@ -77,81 +80,13 @@ function Coin({ n }: { n: number }) {
     </span>
   )
 }
-function Coop() {
-  const { room, peers, connecting } = useGame()
-  const [code, input] = useState('')
-  if (location.protocol === 'file:')
-    return (
-      <>
-        <p>
-          Esta edição funciona no modo solo. Para jogar com amigos, abra a
-          versão com servidor do projeto.
-        </p>
-        <p>
-          No computador, rode <b>npm ci</b>, <b>npm run build</b> e{' '}
-          <b>npm start</b>. Abra o endereço do servidor no navegador.
-        </p>
-      </>
-    )
-  return room ? (
-    <>
-      <p>
-        {peers} de 8 participantes • Todos cuidam da mesma fazenda. Guarde o
-        código para voltar.
-      </p>
-      <button
-        className="copy"
-        onClick={async () => {
-          try {
-            await navigator.clipboard.writeText(room)
-            say('Código copiado')
-          } catch {
-            say('Selecione o código para copiar')
-          }
-        }}
-      >
-        <b>{room}</b>
-        <Copy size={18} />
-      </button>
-      <button className="action" onClick={leave}>
-        Voltar à fazenda solo
-      </button>
-    </>
-  ) : (
-    <>
-      <p>
-        Crie uma fazenda separada para até 8 pessoas. Quem tiver o código poderá
-        plantar, colher e gastar as moedas da sala.
-      </p>
-      <button className="action" disabled={connecting} onClick={() => join('')}>
-        {connecting ? 'Conectando…' : 'Criar fazenda em grupo'}
-      </button>
-      <div className="row">
-        <input
-          value={code}
-          onChange={(e) => input(e.target.value.trim().toLowerCase())}
-          maxLength={16}
-          placeholder="Código da sala"
-          aria-label="Código da sala"
-        />
-        <button
-          className="action"
-          disabled={connecting || code.length !== 16}
-          onClick={() => join(code)}
-        >
-          Entrar
-        </button>
-      </div>
-    </>
-  )
-}
 function Content({ panel }: { panel: NonNullable<Panel> }) {
   const { farm: f, mute, room } = useGame(),
     { id, qty, coins } = order(f),
     lv = level(f.xp)
   switch (panel) {
-    case 'ranch':
-      return <Ranch />
+    case 'industry':
+      return <Industry />
     case 'home':
       return (
         <>
@@ -168,7 +103,7 @@ function Content({ panel }: { panel: NonNullable<Panel> }) {
             Toque em uma planta madura para colher. Para trabalhar em vários
             terrenos, selecione Plantar ou Colher e deslize o dedo.
           </p>
-          <button
+          <Button
             className="action"
             onClick={() => {
               open(null)
@@ -176,20 +111,20 @@ function Content({ panel }: { panel: NonNullable<Panel> }) {
             }}
           >
             Voltar à lavoura
-          </button>
+          </Button>
         </>
       )
     case 'settings':
       return (
         <>
           <Graphics />
-          <button className="row" onClick={() => set({ mute: !mute })}>
+          <Button className="row" onClick={() => set({ mute: !mute })}>
             {mute ? <VolumeX /> : <Volume2 />} Sons{' '}
             {mute ? 'desativados' : 'ativados'}
-          </button>
-          <button className="row" onClick={() => open('home')}>
+          </Button>
+          <Button className="row" onClick={() => open('home')}>
             Como jogar
-          </button>
+          </Button>
           <p>
             {room
               ? 'Progresso compartilhado com a sala'
@@ -212,35 +147,35 @@ function Content({ panel }: { panel: NonNullable<Panel> }) {
             </div>
             <Coin n={coins} />
           </div>
-          <button
+          <Button
             className="action"
             disabled={f.stock[id] < qty}
             onClick={() => act({ op: 'deliver' })}
           >
             Entregar • +24 XP
-          </button>
+          </Button>
         </>
       )
     case 'expand':
       return (
         <>
           <p>Libere mais 12 terrenos para plantar. Requer nível 2.</p>
-          <button
+          <Button
             className="action"
             disabled={lv < 2 || f.coins < 500}
             onClick={() => act({ op: 'expand' })}
           >
             Ampliar por <Coin n={500} />
-          </button>
+          </Button>
         </>
       )
     case 'friends':
-      return <Coop />
+      return <Account />
     case 'seeds':
       return (
         <div className="list">
           {crops.map((c, id) => (
-            <button
+            <Button
               key={c.name}
               disabled={lv < c.level || f.coins < c.cost}
               className="row"
@@ -263,7 +198,7 @@ function Content({ panel }: { panel: NonNullable<Panel> }) {
               ) : (
                 <Coin n={c.cost} />
               )}
-            </button>
+            </Button>
           ))}
         </div>
       )
@@ -281,13 +216,13 @@ function Content({ panel }: { panel: NonNullable<Panel> }) {
             {stored(f)} / {capacity(f)} unidades de colheita
           </p>
           {f.silo < 5 && (
-            <button
+            <Button
               className="action"
               disabled={f.coins < costs[f.silo - 1]}
               onClick={() => act({ op: 'upgrade', id: f.silo })}
             >
               Ampliar para {sizes[f.silo]} • <Coin n={costs[f.silo - 1]} />
-            </button>
+            </Button>
           )}
           <p>
             {f.stock.some(Boolean)
@@ -305,52 +240,22 @@ function Content({ panel }: { panel: NonNullable<Panel> }) {
                       {n} un. • {value(i)} moedas cada
                     </small>
                   </div>
-                  <button
+                  <Button
                     className="action"
                     onClick={() => act({ op: 'sell', id: i, qty: n })}
                   >
                     <Coin n={n * value(i)} />
-                  </button>
+                  </Button>
                 </div>
               ),
           )}
-          <button className="action" onClick={() => open('mill')}>
+          <Button className="action" onClick={() => open('mill')}>
             Produzir no moinho
-          </button>
+          </Button>
         </>
       )
     case 'coop':
-      return (
-        <>
-          <p>
-            Alimente as galinhas com 2 trigos para produzir 3 ovos em 30
-            segundos.
-          </p>
-          <div className="row">
-            <Icon name="crop" id={0} />
-            <div>Trigo disponível • {f.stock[0]}</div>
-          </div>
-          {f.eggs ? (
-            <button
-              className="action"
-              disabled={now() < f.eggs}
-              onClick={() => act({ op: 'eggs' })}
-            >
-              {now() < f.eggs
-                ? 'Ovos em ' + duration((f.eggs - now()) / 1000)
-                : 'Recolher 3 ovos'}
-            </button>
-          ) : (
-            <button
-              className="action"
-              disabled={f.stock[0] < 2}
-              onClick={() => act({ op: 'feed' })}
-            >
-              Alimentar galinhas
-            </button>
-          )}
-        </>
-      )
+      return null
     case 'mill':
       return f.job ? (
         <>
@@ -358,7 +263,7 @@ function Content({ panel }: { panel: NonNullable<Panel> }) {
             <Icon name="crop" id={f.job.id} />
             {names[f.job.id]}
           </div>
-          <button
+          <Button
             className="action"
             disabled={now() < f.job.at}
             onClick={() => act({ op: 'collect' })}
@@ -366,7 +271,7 @@ function Content({ panel }: { panel: NonNullable<Panel> }) {
             {now() < f.job.at
               ? 'Pronto em ' + duration((f.job.at - now()) / 1000)
               : 'Recolher produto'}
-          </button>
+          </Button>
         </>
       ) : (
         <>
@@ -376,7 +281,7 @@ function Content({ panel }: { panel: NonNullable<Panel> }) {
           {crops.map(
             (c, i) =>
               (lv >= c.level || f.stock[i] >= 2) && (
-                <button
+                <Button
                   key={i}
                   className="row"
                   disabled={f.stock[i] < 2}
@@ -390,7 +295,7 @@ function Content({ panel }: { panel: NonNullable<Panel> }) {
                     </small>
                   </div>
                   {duration(15 + i * 5)}
-                </button>
+                </Button>
               ),
           )}
         </>
@@ -401,8 +306,7 @@ function farmReady(jobs: ({ at: number } | null)[]) {
   return jobs.filter((j) => j && j.at <= now()).length
 }
 export function HUD() {
-  const pasture = useGame((s) => s.pasture),
-    ready = farmReady(useGame((s) => s.farm.ranch))
+  const pasture = useGame((s) => s.pasture)
   const {
     farm: f,
     tool,
@@ -418,15 +322,17 @@ export function HUD() {
     done = f.stock[requested.id] >= requested.qty
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') set({ panel: null, tool: 'auto' })
+      if (e.key === 'Escape') set({ panel: null, tool: 'auto', selectedSpecies: null, feedMode: null })
     }
+    if (location.pathname === '/reset-password' || location.hash.includes('type=recovery')) open('friends')
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
   }, [])
   return (
     <>
+      <AnimalContext />
       <div className="top">
-        <button
+        <Button
           className="profile"
           onClick={() => open('home')}
           aria-label="Minha fazenda"
@@ -445,7 +351,7 @@ export function HUD() {
               <b>{f.xp % 100} / 100</b>
             </div>
           </div>
-        </button>
+        </Button>
         <div className="resources">
           <div className="weather">
             {rain ? (
@@ -458,56 +364,50 @@ export function HUD() {
             {String(Math.floor(hour)).padStart(2, '0')}:
             {String(Math.floor((hour % 1) * 60)).padStart(2, '0')}
           </div>
-          <button
+          <Button
             className="cash"
             onClick={() => open('silo')}
             aria-label="Vender produtos"
           >
             <Coin n={f.coins} />
             <Plus size={23} />
-          </button>
-          <button
+          </Button>
+          <Button
             className="circle"
             aria-label="Ajustes"
             onClick={() => open('settings')}
           >
             <Settings />
-          </button>
+          </Button>
         </div>
       </div>
       <div className="rancho">
-        <button
+        <Button
           className="circle"
           onClick={() => (pasture ? events.focus() : controls.ranch())}
         >
           {pasture ? <House /> : <Fence />}
-          {pasture ? 'Lavoura' : 'Rancho'}
-          {ready > 0 && <b>{ready}</b>}
-        </button>
-        {pasture && (
-          <button className="circle" onClick={() => open('ranch')}>
-            Produção
-          </button>
-        )}
+          {pasture ? 'Lavoura' : 'Animais'}
+        </Button>
       </div>
       <div className="side">
-        <button
+        <Button
           aria-label="Girar"
           className="circle"
           onClick={() => (controls.rotation += Math.PI / 4)}
         >
           <RotateCw />
-        </button>
-        <button
+        </Button>
+        <Button
           className="circle"
           aria-label="Centralizar"
           onClick={() => events.focus()}
         >
           <LocateFixed />
-        </button>
+        </Button>
       </div>
       <div className="bottom">
-        <button className="corner" onClick={() => open('orders')}>
+        <Button className="corner" onClick={() => open('orders')}>
           <Icon name="board" />
           <span>Pedidos</span>
           {done && (
@@ -515,16 +415,16 @@ export function HUD() {
               <Check size={16} />
             </b>
           )}
-        </button>
+        </Button>
         <div className="tools">
-          <button
+          <Button
             className={tool === 'auto' ? 'active' : ''}
             onClick={() => set({ tool: 'auto' })}
           >
             <Icon name="glove" />
             Mover
-          </button>
-          <button
+          </Button>
+          <Button
             className={tool === 'plant' ? 'active' : ''}
             onClick={() => open('seeds')}
           >
@@ -534,8 +434,8 @@ export function HUD() {
               <Icon name="plant" />
             )}
             Plantar
-          </button>
-          <button
+          </Button>
+          <Button
             className={tool === 'harvest' ? 'active' : ''}
             onClick={() => {
               set({ tool: 'harvest' })
@@ -544,35 +444,35 @@ export function HUD() {
           >
             <Icon name="sickle" />
             Colher
-          </button>
-          <button onClick={() => open('silo')}>
+          </Button>
+          <Button onClick={() => open('silo')}>
             <Icon name="bag" />
             Estoque
-          </button>
+          </Button>
         </div>
-        <button className="corner" onClick={() => open('friends')}>
+        <Button className="corner" onClick={() => open('friends')}>
           <Icon name="friends" />
-          <span>Amigos</span>
+          <span>Conta</span>
           {!!peers && <b>{peers}</b>}
-        </button>
+        </Button>
       </div>
       {panel && (
         <div
-          className="shade"
+          className={panel === 'industry' ? 'shade industry-shade' : 'shade'}
           onPointerDown={(e) => {
             if (e.target === e.currentTarget) open(null)
           }}
         >
-          <section role="dialog" aria-label={titles[panel]}>
+          <section role="dialog" aria-label={panel === 'industry' ? (useGame.getState().place === 3 ? 'Fábrica de ração' : 'Queijaria') : titles[panel]}>
             <header>
-              {titles[panel]}
-              <button
+              {panel === 'industry' ? (useGame.getState().place === 3 ? 'Fábrica de ração' : 'Queijaria') : titles[panel]}
+              <Button
                 className="close"
                 aria-label="Fechar"
                 onClick={() => open(null)}
               >
                 <X />
-              </button>
+              </Button>
             </header>
             <main>
               <Content panel={panel} />

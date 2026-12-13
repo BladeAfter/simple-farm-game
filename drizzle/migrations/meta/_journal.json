@@ -1,0 +1,20 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1797197597103,
+      "tag": "0000_individual_farm_storage",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797197786549,
+      "tag": "0001_private_player_avatars",
+      "breakpoints": true
+    }
+  ]
+}

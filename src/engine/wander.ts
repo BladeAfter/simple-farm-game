@@ -12,8 +12,20 @@ export function walker(kind: number, index: number) {
     grazing = 0
   return {
     position: () => ({ x, z }),
-    step(dt: number, other: { x: number; z: number }, feeding: boolean) {
+    step(dt: number, other: { x: number; z: number }, feeding: boolean, trough?: { x: number; z: number }) {
       let speed = 0
+      if (trough) {
+        const dist = Math.hypot(trough.x - x, trough.z - z)
+        const turn = Math.atan2(trough.x - x, trough.z - z) - angle
+        angle += Math.atan2(Math.sin(turn), Math.cos(turn)) * Math.min(1, dt * 5)
+        speed = Math.min(0.9, dist * 3)
+        const nx = x + Math.sin(angle) * speed * dt
+        const nz = z + Math.cos(angle) * speed * dt
+        if (Math.hypot(nx - other.x, nz - other.z) >= 1.62) { x = nx; z = nz }
+        stride += speed * dt * 14
+        grazing += ((dist < 0.2 ? 1 : 0) - grazing) * Math.min(1, dt * 4)
+        return { x, z, angle, stride, speed, grazing }
+      }
       if (pause > 0) {
         pause -= dt
         if (pause <= 0) {

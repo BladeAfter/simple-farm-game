@@ -6,8 +6,11 @@ import { save, load } from './storage'
 import { sound } from '../systems/audio'
 import type { Site } from '../engine/buildings'
 import { migrate } from '../systems/ranch'
+import { animalPhase, animalRules, type Species } from '../systems/livestock'
+import { cloudFarm } from './cloud'
+import { supabase } from '../integrations/supabase/client'
 export type Panel =
-  | 'ranch'
+  | 'industry'
   | Site
   | 'expand'
   | 'orders'
@@ -16,6 +19,11 @@ export type Panel =
   | 'friends'
   | null
 type UI = {
+  userId: string
+  syncing: boolean
+  selectedSpecies: Species | null
+  selectedAnimal: string
+  feedMode: Species | null
   pasture: boolean
   place: number
   farm: Farm
@@ -33,6 +41,7 @@ type UI = {
   ready: boolean
 }
 export const useGame = create<UI>(() => ({
+  userId: '', syncing: false, selectedSpecies: null, selectedAnimal: '', feedMode: null,
   pasture: false,
   place: 0,
   farm: start(Date.now()),
@@ -64,13 +73,45 @@ let solo: Farm,
 export const events = {
   play: (_i: number, _id: number, _take: boolean) => {},
   focus: (_key?: Site) => {},
+  collectAnimal: (_id: string, _product: number) => {},
+}
+let actionQueue = Promise.resolve()
+let authGeneration = 0
+async function syncAccount() {
+  const generation = ++authGeneration
+  const { data } = await supabase.auth.getUser()
+  if (generation !== authGeneration) return
+  const userId = data.user?.id ?? ''
+  set({ userId, syncing: !!userId })
+  if (!userId) { if (solo) set({ farm: solo }); return }
+  try {
+    const result = await cloudFarm(undefined, solo)
+    if (generation !== authGeneration) return
+    set({ farm: result.farm, offset: result.time - Date.now(), syncing: false })
+  } catch (error) {
+    set({ syncing: false })
+    say(error instanceof Error ? error.message : 'Não foi possível sincronizar')
+  }
 }
 export async function restore() {
   solo = migrate(await load())
   set({ farm: solo, ready: true })
   save(solo, () => say('Sem espaço para salvar'))
+  supabase.auth.onAuthStateChange(() => { setTimeout(() => void syncAccount(), 0) })
+  void syncAccount()
+  window.addEventListener('online', () => void syncAccount())
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && state().userId) void syncAccount() })
 }
 function feedback(a: Action, f: Farm, old: Farm) {
+  if (a.op === 'animal-collect' && a.animal) {
+    const animal = old.animals?.find((animal) => animal.id === a.animal)
+    if (animal) {
+      events.collectAnimal(animal.id, animalRules[animal.species].product)
+      sound(2, true, state().mute)
+    }
+    return
+  }
+  if (a.op === 'animal-feed') { sound(1, false, state().mute); return }
   if (a.op === 'upgrade') {
     open(null)
     events.focus('silo')
@@ -103,6 +144,22 @@ function feedback(a: Action, f: Farm, old: Farm) {
 export function act(a: Action) {
   const { farm, room, ready } = state()
   if (!ready) return
+  if (state().userId) {
+    actionQueue = actionQueue.then(async () => {
+      if (!navigator.onLine) { say('Sem conexão • Sua produção continua; reconecte para alimentar ou recolher'); return }
+      if (!state().userId) return
+      set({ syncing: true })
+      const old = state().farm
+      try {
+        const result = await cloudFarm(a)
+        set({ farm: result.farm, offset: result.time - Date.now() })
+        if (result.error) say(result.error)
+        else feedback(a, result.farm, old)
+      } catch (error) { say(error instanceof Error ? error.message : 'Não foi possível salvar') }
+      finally { set({ syncing: false }) }
+    })
+    return
+  }
   if (room) {
     if (socket?.readyState === 1) socket.send(JSON.stringify(a))
     return
@@ -114,6 +171,14 @@ export function act(a: Action) {
   set({ farm: f })
   save(f, () => say('Não foi possível salvar'))
   feedback(a, f, farm)
+}
+export function interactAnimal(id: string, sweep = false) {
+  const animal = state().farm.animals?.find((a) => a.id === id)
+  if (!animal) return
+  const phase = animalPhase(animal, now())
+  if (phase === 'ready') { act({ op: 'animal-collect', animal: id }); return }
+  if (state().feedMode === animal.species && phase === 'hungry') { act({ op: 'animal-feed', animal: id }); return }
+  if (!sweep) set({ selectedSpecies: animal.species, selectedAnimal: id, panel: null })
 }
 export function touch(i: number) {
   const { farm, tool, seed } = state(),

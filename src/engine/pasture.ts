@@ -3,7 +3,9 @@ import * as T from 'three'
 import { Art } from './art'
 import { fence, roof } from './buildings'
 import type { Farm } from '../systems/farm'
-function livestock(scene: T.Scene, kind: number, index: number) {
+import { animalMarker } from './animal-markers'
+import { speciesByPen, animalPhase, type Animal } from '../systems/livestock'
+function livestock(scene: T.Scene, kind: number, index: number, targets: T.Mesh[]) {
   const pig = kind === 1,
     goat = kind === 2,
     cow = kind === 0
@@ -31,6 +33,12 @@ function livestock(scene: T.Scene, kind: number, index: number) {
   }
   if (goat) a.ball(fur, 0, 1, 0.41, 0.225, 0.43, 0.24, 0, 0, 0.35)
   const body = a.build(scene)
+  if (kind === 3) {
+    const wool = new Art()
+    for (let j = 0; j < 12; j++) wool.ball('#fffbe5', Math.sin(j * 2.4) * 0.3, y + 0.18 + Math.cos(j * 1.7) * 0.14, Math.cos(j * 2.4) * 0.48, 0.2)
+    wool.build(body)
+  }
+  const marker = animalMarker(scene, targets, `${speciesByPen[kind]}-${index}`, 1.5)
   const legs: T.Group[] = []
   for (const s of [-1, 1]) {
     if (cow) {
@@ -118,10 +126,13 @@ function livestock(scene: T.Scene, kind: number, index: number) {
   let last = 0
   return {
     position: brain.position,
-    step(t: number, feeding: boolean, other: { x: number; z: number }) {
-      const m = brain.step(Math.min(0.1, t - last), other, feeding)
+    step(t: number, animal: Animal | undefined, other: { x: number; z: number }, time: number, camera: T.Camera) {
+      const eating = animal && animalPhase(animal, time) === 'eating'
+      const m = brain.step(Math.min(0.05, t - last), other, !!eating, eating ? { x: index ? 1 : -1, z: -1.5 } : undefined)
       last = t
-      body.position.set(-8 + kind * 6 + m.x, 0, -16.35 + m.z)
+      body.position.set((kind === 3 ? -10 : -8 + kind * 6) + m.x, 0, (kind === 3 ? -23.5 : -16.35) + m.z)
+      body.scale.y = (index ? 0.85 : 1) * (1 + Math.sin(t * 1.8 + index * 2 + kind) * 0.012)
+      marker(body.position, animal, time, camera, t)
       body.rotation.y = m.angle
       head.rotation.x =
         0.09 +
@@ -144,7 +155,8 @@ function livestock(scene: T.Scene, kind: number, index: number) {
 export function pasture(scene: T.Scene, targets: T.Mesh[]) {
   const a = new Art(),
     groups: ReturnType<typeof livestock>[][] = [],
-    signals: T.Group[] = []
+    signals: T.Group[] = [],
+    machines: { rotor: T.Group; place: number }[] = []
   for (let i = 0; i < 5; i++) {
     const pen = i < 3,
       x = pen ? -8 + i * 6 : i === 3 ? -5 : 1,
@@ -219,7 +231,7 @@ export function pasture(scene: T.Scene, targets: T.Mesh[]) {
               0.686,
             )
         }
-      groups.push([livestock(scene, i, 0), livestock(scene, i, 1)])
+      groups.push([livestock(scene, i, 0, targets), livestock(scene, i, 1, targets)])
     } else {
       const b = new Art(),
         wall = i === 3 ? '#ea994f' : '#fff2c8'
@@ -253,19 +265,38 @@ export function pasture(scene: T.Scene, targets: T.Mesh[]) {
         for (const s of [-1, 1])
           b.ball('#bd7117', s * 0.155, 2.55 + s * 0.103, 1.62, 0.082)
       }
-      b.build(scene, x, 0, z)
+      const model = b.build(scene, x, 0, z)
+      const wheel = new Art()
+      wheel.ring('#f4c553', 0, 0, 0, 0.32)
+      wheel.box('#8c532d', 0, 0, 0, 0.68, 0.09, 0.08)
+      const rotor = wheel.build(model, 0, 2.7, 1.57)
+      machines.push({ rotor, place: i })
     }
   }
+  groups.push([livestock(scene, 3, 0, targets), livestock(scene, 3, 1, targets)])
+  for (const s of [-1, 1]) {
+    fence(a, -12.2, -23.5 + 2.5 * s, -7.8, -23.5 + 2.5 * s, 4, 0.656)
+    fence(a, -10 + 2.2 * s, -26, -10 + 2.2 * s, -21, 4, 0.656)
+  }
+  a.box('#95532a', -10, 0.19, -25.76, 2.8, 0.38, 0.57)
+  const sheepHit = new T.Mesh(new T.BoxGeometry(4.4, 1.52, 5), new T.MeshBasicMaterial({ visible: false }))
+  sheepHit.name = 'pen5'
+  sheepHit.position.set(-10, 0.76, -23.5)
+  scene.add(sheepHit)
+  targets.push(sheepHit)
   a.build(scene)
-  return (t: number, f: Farm, now: number) => {
+  return (t: number, f: Farm, now: number, camera: T.Camera) => {
     groups.forEach((pair, i) =>
       pair.forEach((animal, j) =>
-        animal.step(t, !!f.ranch[i], pair[1 - j].position()),
+        animal.step(t, f.animals?.find((a) => a.id === `${speciesByPen[i]}-${j}`), pair[1 - j].position(), now, camera),
       ),
     )
     signals.forEach((g, i) => {
-      g.visible = !!f.ranch[i] && f.ranch[i]!.at <= now
+      g.visible = i >= 3 && !!f.queues?.[String(i)]?.some((b) => b.readyAt <= now)
       g.rotation.y = 0.19 * Math.sin(t)
+    })
+    machines.forEach(({ rotor, place }) => {
+      if (f.queues?.[String(place)]?.some((b) => b.startedAt <= now && b.readyAt > now)) rotor.rotation.z = t * 2
     })
   }
 }

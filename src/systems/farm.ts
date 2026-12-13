@@ -3,7 +3,11 @@ import { level, deliver, sell } from './economy'
 import { produce, feed } from './production'
 import { places, work, migrate } from './ranch'
 import { capacity, stored, upgrade } from './silo'
+import { animalAction, initialAnimals, type Animal } from './livestock'
+import { industryAction, type Batch } from './industry'
 export type Farm = {
+  animals?: Animal[]
+  queues?: Record<string, Batch[]>
   silo: number
   ranch: (Plant | null)[]
   createdAt: number
@@ -31,15 +35,22 @@ export type Action = {
     | 'eggs'
     | 'expand'
     | 'deliver'
+    | 'animal-feed'
+    | 'animal-collect'
+    | 'enqueue'
+    | 'batch-collect'
   index?: number
   id?: number
   qty?: number
+  animal?: string
 }
 export function start(t: number): Farm {
   const layout = [
     0, 0, 1, 1, 2, 2, 0, 0, 1, 1, 2, 2, 3, 3, 8, 8, -1, -1, 3, 3, 8, 8, -1, -1,
   ]
   return {
+    animals: initialAnimals(),
+    queues: { '3': [], '4': [] },
     createdAt: t,
     plots: Array.from({ length: 36 }, (_, i) =>
       layout[i] >= 0
@@ -50,7 +61,7 @@ export function start(t: number): Farm {
     coins: 1250,
     xp: 36,
     ranch: places.map(() => null),
-    stock: names.map((_, i) => (i >= 31 && i <= 33 ? 1 : 0)),
+    stock: names.map((_, i) => ((i >= 31 && i <= 33) || i === 41 || i === 42 ? 1 : 0)),
     orders: 0,
     expanded: false,
     eggs: 0,
@@ -75,6 +86,14 @@ export function apply(f: Farm, a: Action, t: number): string | undefined {
     return 'Terreno bloqueado'
   let error: string | undefined
   switch (op) {
+    case 'animal-feed':
+    case 'animal-collect':
+      error = animalAction(f, a.animal ?? '', op === 'animal-collect', t)
+      break
+    case 'enqueue':
+    case 'batch-collect':
+      error = industryAction(f, id, op === 'batch-collect', t)
+      break
     case 'plant': {
       const c = crops[id]
       if (!c || c.level > level(f.xp)) return 'Semente bloqueada'

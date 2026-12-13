@@ -10,6 +10,14 @@
   -webkit-tap-highlight-color: transparent;
 }
 body {
+  --context-surface: #fff1cb;
+  --context-edge: #83451e;
+  --context-selected: #72b92d;
+  --context-text: #633616;
+  --context-shadow: 0 3px 12px #50260644;
+  --google-surface: #ffffff;
+  --google-border: #747775;
+  --google-text: #1f1f1f;
   user-select: none;
   overflow: hidden;
   font:
@@ -638,6 +646,44 @@ input {
   padding: 3px;
   gap: 6px;
 }
+.animal-context {
+  position: fixed;
+  left: var(--edge);
+  bottom: calc(125px + var(--edge));
+  width: min(290px, calc(100vw - 28px));
+  background: var(--context-surface);
+  color: var(--context-text);
+  border: 2px solid var(--context-edge);
+  border-radius: 8px;
+  box-shadow: var(--context-shadow);
+  padding: 10px;
+  z-index: 3;
+}
+.animal-context-heading, .animal-context-row { display: flex; align-items: center; gap: 10px; }
+.animal-context-heading { justify-content: space-between; margin-bottom: 9px; }
+.feed-token { width: 56px; height: 56px; flex-shrink: 0; display: grid; place-items: center; border: 2px solid var(--context-edge); border-radius: 8px; touch-action: none; position: relative; }
+.feed-token.selected { background: var(--context-selected); }
+.feed-token b { position: absolute; right: 3px; bottom: 1px; font-size: 12px; }
+.animal-label { position: fixed; top: 0; left: 0; z-index: 2; min-width: 30px; height: 30px; border-radius: 50%; background: var(--context-surface); border: 1px solid var(--context-edge); padding: 4px; box-shadow: var(--context-shadow); transition: none; }
+.animal-label span { display: flex; align-items: center; justify-content: center; gap: 4px; font-size: 11px; white-space: nowrap; }
+.animal-label.producing, .animal-label.eating { border-radius: 8px; }
+.animal-label.ready { background: var(--context-selected); }
+.animal-label:hover:enabled, .animal-label:active:enabled { transform: none; filter: none; }
+.industry-shade { background: transparent; place-items: end; pointer-events: none; padding: 110px 16px; }
+.industry-shade section { pointer-events: auto; width: min(340px, calc(100vw - 32px)); border-radius: 8px; box-shadow: var(--context-shadow); }
+.industry-shade main { max-height: min(420px, 55dvh); }
+.industry-shade header { font-size: 19px; }
+.industry-queue { margin-bottom: 12px; }
+.product-flight { position: fixed; z-index: 20; pointer-events: none; font-size: 30px; }
+.auth-provider { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 42px; padding: 10px 12px; border: 1px solid var(--context-edge); background: var(--context-surface); border-radius: 8px; margin-top: 8px; }
+.auth-provider svg { width: 18px; height: 18px; flex-shrink: 0; }
+.google-provider { background: var(--google-surface); border-color: var(--google-border); color: var(--google-text); font-size: 14px; font-weight: 500; line-height: 20px; }
+form label { display: block; margin: 8px 0 12px; }
+.profile-photo img { width: 64px; height: 64px; object-fit: cover; border-radius: 50%; }
+.preference-check { display: flex; align-items: center; gap: 8px; }
+.preference-check input { flex: none; width: 18px; }
+@media (max-width: 740px) { .animal-context { bottom: 94px; } .industry-shade { padding-bottom: 94px; } }
+@media (prefers-reduced-motion: reduce) { button, section { transition: none; animation: none; } }
 @media (max-width: 740px), (max-height: 540px) {
   .rancho {
     top: 75px;

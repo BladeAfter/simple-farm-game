@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { sites, type Site } from './buildings'
-import { state, events, open, touch, set } from '../net/session'
+import { state, events, open, touch, set, interactAnimal } from '../net/session'
+import { speciesByPen } from '../systems/livestock'
 import { unlock } from '../systems/audio'
 import { plot } from './terrain'
 export class Controls {
@@ -30,6 +31,7 @@ export class Controls {
     window.addEventListener('resize', () => this.resize())
     events.focus = (key) => {
       set({ pasture: false })
+      set({ selectedSpecies: null, feedMode: null })
       if (!key) {
         this.goal.set(0, 1.12, -0.63)
         this.zoomGoal = 1
@@ -68,7 +70,8 @@ export class Controls {
       const brush =
         state().tool !== 'auto' && this.item !== '' && !isNaN(+this.item)
       this.mode =
-        e.button === 2 || e.shiftKey ? 'rotate' : brush ? 'paint' : 'tap'
+        e.button === 2 || e.shiftKey ? 'rotate' : state().feedMode || this.item.startsWith('animal:') ? 'animals' : brush ? 'paint' : 'tap'
+      if (this.mode === 'animals') this.animalPaint(this.item)
     }
     canvas.onpointermove = (e) => {
       const p = pos(e),
@@ -100,6 +103,9 @@ export class Controls {
           )
           this.rotation += Math.atan2(a.cross(b), a.dot(b))
         }
+      } else if (this.mode === 'animals') {
+        const steps = Math.ceil(p.distanceTo(prev) / 8)
+        for (let j = 0; j <= steps; j++) this.animalPaint(this.hit(prev.clone().lerp(p, j / Math.max(1, steps))))
       } else if (this.mode === 'rotate') this.rotation -= dx * 0.008
       else if (this.mode === 'paint') {
         const steps = Math.ceil(p.distanceTo(prev) / 9)
@@ -120,18 +126,17 @@ export class Controls {
     canvas.onpointerup = (e) => {
       this.pointers.delete(e.pointerId)
       if (this.mode === 'paint') this.paint(this.hit(pos(e)))
+      if (this.mode === 'animals') this.animalPaint(this.hit(pos(e)))
       if (this.mode === 'tap' && this.item) {
         if (!isNaN(+this.item)) touch(+this.item)
         else {
           if (this.item.startsWith('pen')) {
-            set({
-              pasture: true,
-              place: Number(this.item.slice(3)),
-              panel: 'ranch',
-              toast: '',
-            })
+            const place = Number(this.item.slice(3))
+            if (place === 3 || place === 4) set({ place, panel: 'industry', selectedSpecies: null, feedMode: null })
+            else set({ pasture: true, selectedSpecies: speciesByPen[place === 5 ? 3 : place], selectedAnimal: '', panel: null, toast: '' })
             return
           }
+          if (this.item === 'coop') { set({ selectedSpecies: 'chicken', selectedAnimal: '', panel: null }); return }
           const key = this.item as Site
           events.focus(key)
           open(key)
@@ -160,10 +165,16 @@ export class Controls {
       } as T.Vector2,
       this.camera,
     )
-    return (
-      this.ray.intersectObjects([...this.targets, ...this.plots], false)[0]
-        ?.object.name || ''
-    )
+    const hits = this.ray.intersectObjects([...this.targets, ...this.plots], false)
+    return hits.find((hit) => hit.object.name.startsWith('animal:'))?.object.name || hits[0]?.object.name || ''
+  }
+  animalPaint(item: string) {
+    if (!item.startsWith('animal:')) return
+    const id = item.slice(7)
+    const key = this.targets.findIndex((target) => target.name === item) + 1000
+    if (this.visited.has(key)) return
+    this.visited.add(key)
+    interactAnimal(id, !!state().feedMode)
   }
   paint(item: string) {
     if (item && !isNaN(+item) && !this.visited.has(+item)) {
@@ -187,7 +198,7 @@ export class Controls {
       this.goal.addScaledVector(this.inertia, dt * 24)
       this.inertia.multiplyScalar(Math.exp(-dt * 9))
     }
-    this.goal.clamp(new T.Vector3(-11, 0.5, -22), new T.Vector3(12, 2, 11))
+    this.goal.clamp(new T.Vector3(-12, 0.5, -28), new T.Vector3(12, 2, 11))
     const ease = 1 - Math.exp(-dt * 11)
     this.focus.lerp(this.goal, ease)
     this.yaw += (this.rotation - this.yaw) * ease

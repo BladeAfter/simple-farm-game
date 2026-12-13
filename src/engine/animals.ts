@@ -3,6 +3,8 @@ import R from '@dimforge/rapier3d-compat/rapier.es.js'
 import { Art, random } from './art'
 import { sites, boxes } from './buildings'
 import { chickenFeed } from './feed'
+import { animalMarker } from './animal-markers'
+import { animalPhase, type Animal } from '../systems/livestock'
 type Components = {
   model: T.Group
   body: R.RigidBody
@@ -49,9 +51,11 @@ function hen(scene: T.Scene, x: number, z: number, white: string) {
   })
   return { head, legs, model }
 }
-export async function animals(scene: T.Scene) {
+export async function animals(scene: T.Scene, targets: T.Mesh[] = []) {
   await R.init()
   const updateFeed = chickenFeed(scene)
+  const markers = new Map<number, ReturnType<typeof animalMarker>>()
+  const identities = new Map<number, string>()
   const world = new R.World({ x: 0, y: 0, z: 0 }),
     ecs = new Registry(),
     r = random(909)
@@ -86,12 +90,17 @@ export async function animals(scene: T.Scene) {
       body,
       ai: { angle: i, clock: r() * 2, peck: false },
     })
+    const id = `chicken-${i}`
+    const model = ecs.stores.model.get(body.handle)
+    if (model) model.name = id
+    identities.set(body.handle, id)
+    markers.set(body.handle, animalMarker(scene, targets, id, 0.8))
   }
   world.timestep = 1 / 30
   const { body, model, ai, head, legs } = ecs.stores
   let debt = 0
-  return (dt: number, t: number, eggsAt: number, now: number) => {
-    updateFeed(eggsAt, now)
+  return (dt: number, t: number, eggsAt: number, now: number, flock?: Animal[], camera?: T.Camera) => {
+    updateFeed(flock?.some((a) => a.species === 'chicken' && animalPhase(a, now) === 'eating') ? now + 1 : eggsAt, now)
     debt += dt
     while (debt >= world.timestep) {
       ai.forEach((state, id) => {
@@ -101,8 +110,20 @@ export async function animals(scene: T.Scene) {
           state.angle += 1.17 + r() * 3.78
           state.peck = !state.peck
         }
-        const v = state.peck ? 0 : 0.49
-        body.get(id)!.setLinvel(
+        const animal = flock?.find((a) => a.id === identities.get(id))
+        const eating = animal && animalPhase(animal, now) === 'eating'
+        const rigid = body.get(id)
+        if (!rigid) return
+        if (eating) {
+          const p = rigid.translation()
+          const n = Number(identities.get(id)?.split('-')[1] ?? 0)
+          const tx = 6.36 + n % 3 * 1.32
+          const tz = 0.99 + Math.floor(n / 3) * 0.95
+          state.angle = Math.atan2(tx - p.x, tz - p.z)
+          state.peck = Math.hypot(tx - p.x, tz - p.z) < 0.15
+        }
+        const v = state.peck ? 0 : eating ? 0.85 : 0.49
+        rigid.setLinvel(
           {
             x: v * Math.sin(state.angle),
             y: 0,
@@ -115,21 +136,20 @@ export async function animals(scene: T.Scene) {
       debt -= world.timestep
     }
     model.forEach((g, id) => {
-      const p = body.get(id)!.translation(),
-        state = ai.get(id)!,
-        k = t * 12 + p.x
+      const rigid = body.get(id), state = ai.get(id), skull = head.get(id), feet = legs.get(id)
+      if (!rigid || !state || !skull || !feet) return
+      const p = rigid.translation(), k = t * 12 + p.x
       g.position.set(p.x, 0, p.z)
+      if (camera) markers.get(id)?.(g.position, flock?.find((a) => a.id === identities.get(id)), now, camera, t)
       g.rotation.y +=
         Math.atan2(
           Math.sin(state.angle - g.rotation.y),
           Math.cos(state.angle - g.rotation.y),
         ) * Math.min(1, 7 * dt)
       const nod = state.peck ? Math.max(0, Math.sin(k * 0.62)) : 0
-      head.get(id)!.rotation.x = nod * 1.63 + 0.113 * Math.sin(k)
-      head.get(id)!.position.y = 0.445 - nod * 0.274
-      legs
-        .get(id)!
-        .forEach(
+      skull.rotation.x = nod * 1.63 + 0.113 * Math.sin(k)
+      skull.position.y = 0.445 - nod * 0.274
+      feet.forEach(
           (leg, i) =>
             (leg.rotation.x = state.peck
               ? 0
