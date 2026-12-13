@@ -3,6 +3,7 @@ import { X, Wheat, PackageCheck, Clock } from 'lucide-react'
 import { animalPhase, animalRules, type Species } from '../systems/livestock'
 import { act, interactAnimal, now, set, useGame } from '../net/session'
 import { controls } from '../engine/game'
+import { Vector2 } from 'three'
 import { markerNodes } from '../engine/animal-markers'
 import { duration, names } from '../systems/crops'
 import { Button } from './Button'
@@ -11,7 +12,7 @@ export function AnimalContext() {
   const { farm, selectedSpecies: species, selectedAnimal, feedMode, syncing, pasture } = useGame()
   const visited = useRef(new Set<string>())
   const feedAt = (x: number, y: number) => {
-    const point = { x, y, isVector2: true } as import('three').Vector2
+    const point = new Vector2(x, y)
     const hit = controls.hit(point)
     if (hit.startsWith('animal:')) {
       const id = hit.slice(7)

@@ -10,17 +10,22 @@ export function Account() {
   const [password, setPassword] = useState('')
   const [name, setName] = useState('')
   const [avatar, setAvatar] = useState('')
+  const [avatarPath, setAvatarPath] = useState('')
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState('')
   const [muted, setMuted] = useState(false)
+  const [legacy, setLegacy] = useState<unknown>(null)
   const recovery = new URLSearchParams(location.hash.slice(1)).get('type') === 'recovery' || location.pathname === '/reset-password'
   useEffect(() => {
     if (!userId) return
+    void supabase.from('legacy_farm_backups').select('snapshot').eq('user_id', userId).maybeSingle().then(({ data }) => { if (data) setLegacy(data.snapshot) })
     void supabase.from('profiles').select('display_name,avatar_url,preferences').eq('id', userId).maybeSingle().then(async ({ data }) => {
       if (!data) return
       setName(data.display_name)
+      setAvatarPath(data.avatar_url)
       const prefs = data.preferences as { mute?: boolean }
       setMuted(!!prefs.mute)
+      set({ mute: !!prefs.mute })
       if (data.avatar_url.startsWith(userId + '/')) {
         const { data: image } = await supabase.storage.from('player-avatars').createSignedUrl(data.avatar_url, 3600)
         setAvatar(image?.signedUrl ?? '')
@@ -43,21 +48,30 @@ export function Account() {
   }
   if (recovery) return <form onSubmit={async (e) => { e.preventDefault(); const { error } = await supabase.auth.updateUser({ password }); setNotice(error ? error.message : 'Senha atualizada.'); if (!error) { history.replaceState(null, '', '/'); set({ panel: null }) } }}><label>Nova senha<input required type="password" minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" /></label><Button type="submit" className="action">Salvar senha</Button><p role="status">{notice}</p></form>
   if (userId) return <>
-    <form onSubmit={async (e) => { e.preventDefault(); setBusy(true); const { error } = await supabase.from('profiles').upsert({ id: userId, display_name: name, preferences: { mute: muted } }); setBusy(false); set({ mute: muted }); setNotice(error ? 'Não foi possível salvar o perfil.' : 'Perfil salvo.') }}>
+    <form onSubmit={async (e) => { e.preventDefault(); setBusy(true); const { error } = await supabase.from('profiles').upsert({ id: userId, display_name: name, avatar_url: avatarPath, preferences: { mute: muted } }); setBusy(false); set({ mute: muted }); setNotice(error ? 'Não foi possível salvar o perfil.' : 'Perfil salvo.') }}>
       <div className="profile-photo">{avatar && <img src={avatar} alt="Sua foto" />}<label>Foto<input type="file" accept="image/png,image/jpeg,image/webp" onChange={async (e) => {
         const file = e.target.files?.[0]; if (!file) return
         if (file.size > 2 * 1024 * 1024) { setNotice('Escolha uma foto de até 2 MB.'); return }
         setBusy(true)
         const path = `${userId}/avatar-${Date.now()}`
         const { error } = await supabase.storage.from('player-avatars').upload(path, file)
-        if (!error) { const result = await supabase.from('profiles').upsert({ id: userId, display_name: name, avatar_url: path }); if (!result.error) { const { data } = await supabase.storage.from('player-avatars').createSignedUrl(path, 3600); setAvatar(data?.signedUrl ?? '') } }
-        setBusy(false); setNotice(error ? 'Não foi possível enviar a foto.' : 'Foto salva.')
+        if (error) { setBusy(false); setNotice('Não foi possível enviar a foto.'); return }
+        const result = await supabase.from('profiles').upsert({ id: userId, display_name: name, avatar_url: path, preferences: { mute: muted } })
+        if (!result.error) { setAvatarPath(path); const { data } = await supabase.storage.from('player-avatars').createSignedUrl(path, 3600); setAvatar(data?.signedUrl ?? '') }
+        setBusy(false); setNotice(result.error ? 'Não foi possível salvar a foto no perfil.' : 'Foto salva.')
       }} /></label></div>
       <label>Nome<input maxLength={80} value={name} onChange={(e) => setName(e.target.value)} /></label>
       <label className="preference-check"><input type="checkbox" checked={muted} onChange={(e) => setMuted(e.target.checked)} />Silenciar sons</label>
       <Button type="submit" className="action" disabled={busy}>Salvar perfil</Button>
     </form>
     <small>Progresso salvo na sua conta</small>
+    {legacy !== null && <>
+      <small>A fazenda anterior está preservada em uma cópia separada. Seu estoque antigo ainda não foi incorporado à fazenda protegida.</small>
+      <Button className="row" onClick={() => {
+        const url = URL.createObjectURL(new Blob([JSON.stringify(legacy)], { type: 'application/json' }))
+        const link = document.createElement('a'); link.href = url; link.download = 'minha-fazenda-anterior.json'; link.click(); URL.revokeObjectURL(url)
+      }}>Baixar cópia da fazenda anterior</Button>
+    </>}
     <Button className="row" onClick={async () => { await supabase.auth.signOut(); say('Conta desconectada') }}>Sair da conta</Button>
     <p role="status">{notice}</p>
   </>

@@ -39,6 +39,10 @@ function livestock(scene: T.Scene, kind: number, index: number, targets: T.Mesh[
     wool.build(body)
   }
   const marker = animalMarker(scene, targets, `${speciesByPen[kind]}-${index}`, 1.5)
+  const grain = new Art()
+  for (let j = 0; j < 16; j++) grain.ball('#f7bc36', Math.sin(j * 2.4) * 0.24, 0.4, Math.cos(j * 2.4) * 0.16, 0.05, 0.03, 0.07)
+  const feed = grain.build(scene, (kind === 3 ? -10 : -8 + kind * 6) + (index ? 1 : -1), 0, (kind === 3 ? -23.5 : -16.35) - 2.26)
+  feed.visible = false
   const legs: T.Group[] = []
   for (const s of [-1, 1]) {
     if (cow) {
@@ -128,6 +132,7 @@ function livestock(scene: T.Scene, kind: number, index: number, targets: T.Mesh[
     position: brain.position,
     step(t: number, animal: Animal | undefined, other: { x: number; z: number }, time: number, camera: T.Camera) {
       const eating = animal && animalPhase(animal, time) === 'eating'
+      feed.visible = !!eating
       const m = brain.step(Math.min(0.05, t - last), other, !!eating, eating ? { x: index ? 1 : -1, z: -1.5 } : undefined)
       last = t
       body.position.set((kind === 3 ? -10 : -8 + kind * 6) + m.x, 0, (kind === 3 ? -23.5 : -16.35) + m.z)

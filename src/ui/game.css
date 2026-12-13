@@ -314,6 +314,7 @@ svg:not(.art) {
   border: 2px solid white;
 }
 .shade {
+  z-index: 5;
   position: fixed;
   inset: 0;
   background: #30200040;

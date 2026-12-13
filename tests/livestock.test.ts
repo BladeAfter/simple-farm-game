@@ -76,6 +76,26 @@ test('industrial recipes cannot feed animals and factories have independent queu
   assert.equal(apply(f, { op: 'enqueue', id: 6 }, 1000), undefined)
   assert.equal(f.queues?.['3'].length, 1); assert.equal(f.queues?.['4'].length, 1)
 })
+test('each factory queue accepts five batches and rejects a sixth without spending stock', () => {
+  const f = start(1000); f.stock.fill(100)
+  for (let i = 0; i < 5; i++) assert.equal(apply(f, { op: 'enqueue', id: 0 }, 1000), undefined)
+  const stock = [...f.stock]
+  assert.ok(apply(f, { op: 'enqueue', id: 0 }, 1000))
+  assert.deepEqual(f.stock, stock)
+  assert.equal(f.queues?.['3'].length, 5)
+})
+test('feeding walks to an individual trough without crossing its neighbor', async () => {
+  const { walker } = await import('../src/engine/wander')
+  const a = walker(0, 0)
+  const other = { x: 1.2, z: 0 }
+  let frame = a.step(0.05, other, true, { x: -1, z: -1.5 })
+  for (let i = 0; i < 400; i++) {
+    frame = a.step(0.05, other, true, { x: -1, z: -1.5 })
+    assert.ok(Math.hypot(frame.x - other.x, frame.z - other.z) >= 1.62)
+  }
+  assert.ok(Math.hypot(frame.x + 1, frame.z + 1.5) < 0.1)
+  assert.ok(frame.grazing > 0.9)
+})
 test('edge rules match the client rules', () => {
   for (const file of ['farm', 'livestock', 'ranch', 'industry', 'crops', 'silo', 'production', 'economy']) {
     const source = readFileSync(`src/systems/${file}.ts`, 'utf8').replace(/from '(\.\/[^']+)'/g, "from '$1.ts'")

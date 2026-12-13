@@ -7,7 +7,7 @@ import { sound } from '../systems/audio'
 import type { Site } from '../engine/buildings'
 import { migrate } from '../systems/ranch'
 import { animalPhase, animalRules, type Species } from '../systems/livestock'
-import { cloudFarm } from './cloud'
+import { cloudFarm, cacheCloud, cachedCloud } from './cloud'
 import { supabase } from '../integrations/supabase/client'
 export type Panel =
   | 'industry'
@@ -79,6 +79,14 @@ let actionQueue = Promise.resolve()
 let authGeneration = 0
 async function syncAccount() {
   const generation = ++authGeneration
+  if (!navigator.onLine) {
+    const { data } = await supabase.auth.getSession()
+    const userId = data.session?.user.id ?? ''
+    const cache = userId ? cachedCloud(userId) : null
+    if (generation !== authGeneration) return
+    if (cache) set({ userId, farm: cache.farm, syncing: false })
+    return
+  }
   const { data } = await supabase.auth.getUser()
   if (generation !== authGeneration) return
   const userId = data.user?.id ?? ''
@@ -87,6 +95,7 @@ async function syncAccount() {
   try {
     const result = await cloudFarm(undefined, solo)
     if (generation !== authGeneration) return
+    cacheCloud(userId, result)
     set({ farm: result.farm, offset: result.time - Date.now(), syncing: false })
   } catch (error) {
     set({ syncing: false })
@@ -145,13 +154,16 @@ export function act(a: Action) {
   const { farm, room, ready } = state()
   if (!ready) return
   if (state().userId) {
+    const userId = state().userId
     actionQueue = actionQueue.then(async () => {
       if (!navigator.onLine) { say('Sem conexão • Sua produção continua; reconecte para alimentar ou recolher'); return }
-      if (!state().userId) return
+      if (state().userId !== userId) return
       set({ syncing: true })
       const old = state().farm
       try {
         const result = await cloudFarm(a)
+        if (state().userId !== userId) return
+        cacheCloud(userId, result)
         set({ farm: result.farm, offset: result.time - Date.now() })
         if (result.error) say(result.error)
         else feedback(a, result.farm, old)
