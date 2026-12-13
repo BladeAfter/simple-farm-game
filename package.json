@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "build:dev": "vite build --mode development",
     "build": "tsc && vite build && node pack.mjs",
     "start": "node --import tsx server/main.ts",
     "test": "node --import tsx --test tests/*.test.ts"
@@ -24,14 +25,16 @@
     "tsx": "4.19.4"
   },
   "devDependencies": {
-    "@types/three": "0.175.0",
-    "@types/react": "19.1.2",
-    "@types/react-dom": "19.1.2",
+    "@lovable.dev/vite-plugin-dev-server-bridge": "^1.0.2",
+    "@lovable.dev/vite-plugin-hmr-gate": "^1.8.3",
     "@types/node": "22.15.2",
     "@types/pg": "8.15.4",
+    "@types/react": "19.1.2",
+    "@types/react-dom": "19.1.2",
+    "@types/three": "0.175.0",
     "@types/ws": "8.18.1",
+    "prettier": "3.5.3",
     "typescript": "5.8.3",
-    "vite": "6.3.6",
-    "prettier": "3.5.3"
+    "vite": "6.3.6"
   }
 }

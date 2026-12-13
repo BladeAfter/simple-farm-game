@@ -10,7 +10,9 @@ const canvas = document.createElement('canvas')
 canvas.id = 'world'
 document.body.prepend(canvas)
 setup()
-createRoot(document.getElementById('root')!).render(<HUD />)
+const root = document.getElementById('root')
+if (!root) throw new Error('Não foi possível encontrar a tela do jogo')
+createRoot(root).render(<HUD />)
 void restore()
 try {
   launch(canvas)

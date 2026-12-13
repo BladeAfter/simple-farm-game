@@ -62,7 +62,9 @@ export function launch(canvas: HTMLCanvasElement) {
   outline.build(controls.hover)
   controls.hover.visible = false
   world.add(controls.hover)
-  let tickAnimals: ((dt: number, t: number) => void) | undefined
+  let tickAnimals:
+    | ((dt: number, t: number, eggsAt: number, now: number) => void)
+    | undefined
   animals(world)
     .then((fn) => (tickAnimals = fn))
     .catch((e) => {
@@ -84,12 +86,12 @@ export function launch(canvas: HTMLCanvasElement) {
     last = ms
     elapsed += dt
     controls.update(dt)
-    tickAnimals?.(dt, elapsed)
     wind(elapsed)
     fx.update(dt)
     farm.rotor.rotation.z = -elapsed * 0.39
     const t = now(),
       f = state().farm
+    tickAnimals?.(dt, elapsed, f.eggs, t)
     farm.resizeSilo(f.silo)
     field.sync(f, t)
     herd(elapsed, f, t)
@@ -114,6 +116,7 @@ export function launch(canvas: HTMLCanvasElement) {
       previousSignature = field.signature
     }
     renderer.render(world, controls.camera)
+    if (tickAnimals) canvas.dataset.sceneReady = 'true'
   }
 
   requestAnimationFrame(loop)

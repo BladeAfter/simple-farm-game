@@ -2,6 +2,7 @@ import * as T from 'three'
 import R from '@dimforge/rapier3d-compat/rapier.es.js'
 import { Art, random } from './art'
 import { sites, boxes } from './buildings'
+import { chickenFeed } from './feed'
 type Components = {
   model: T.Group
   body: R.RigidBody
@@ -50,6 +51,7 @@ function hen(scene: T.Scene, x: number, z: number, white: string) {
 }
 export async function animals(scene: T.Scene) {
   await R.init()
+  const updateFeed = chickenFeed(scene)
   const world = new R.World({ x: 0, y: 0, z: 0 }),
     ecs = new Registry(),
     r = random(909)
@@ -88,7 +90,8 @@ export async function animals(scene: T.Scene) {
   world.timestep = 1 / 30
   const { body, model, ai, head, legs } = ecs.stores
   let debt = 0
-  return (dt: number, t: number) => {
+  return (dt: number, t: number, eggsAt: number, now: number) => {
+    updateFeed(eggsAt, now)
     debt += dt
     while (debt >= world.timestep) {
       ai.forEach((state, id) => {

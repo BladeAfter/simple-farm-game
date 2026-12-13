@@ -107,10 +107,11 @@ test('galinhas permanecem no cercado com física Rapier por 90 segundos simulado
   const { Scene } = await import('three')
   const scene = new Scene(),
     step = await animals(scene)
-  assert.equal(scene.children.length, 6)
+  const hens = scene.children.filter((child) => child.name !== 'chicken-feed')
+  assert.equal(hens.length, 6)
   for (let i = 0; i < 2700; i++) {
-    step(1 / 30, i / 30)
-    for (const hen of scene.children) {
+    step(1 / 30, i / 30, 0, i / 30 * 1000)
+    for (const hen of hens) {
       const { x, z } = hen.position
       assert.ok(x > 6.09 && x < 9.61 && z > -2.08 && z < 2.22)
       assert.ok(Math.hypot(x - 7.45, z + 1.5) > 1.17)
