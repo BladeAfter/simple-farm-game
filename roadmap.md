@@ -9,5 +9,6 @@
 - [x] Restore preview initialization and check the reported TypeScript error (the quoted property is absent; preview builds successfully).
 - [x] Display grain on the chicken pen floor after feeding, as requested in the attachment.
 - [x] Verify feeding tests, existing gameplay tests, desktop/mobile rendering and harvest-to-feed flow in the preview.
+- [x] Install TON Connect UI SDK 2.3.1 as requested in the latest attachment.
 
 Verification limitations: the legacy multiplayer integration test requires production `dist` files, which are absent; the current Cloud workflow is per-player. Real-device GPU performance, sound and Telegram touch feel cannot be assessed in the software-rendered sandbox.
